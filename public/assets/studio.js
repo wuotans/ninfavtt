@@ -86,14 +86,14 @@ function renderObjectList(){
  el.querySelectorAll('[data-remove-object]').forEach(btn=>btn.onclick=()=>{if(confirm('Excluir este objeto do mapa?'))act('object_delete',{object_id:btn.dataset.removeObject});});
 }
 function renderPendingTagTeam(){
- const el=$('#studio-tag-team');if(!el)return;
- el.innerHTML=(state?.tag_team_pending||[]).map(t=>{
+ const els=[$('#studio-tag-team'),$('#studio-tag-team-self')].filter(Boolean);if(!els.length)return;
+ const html=(state?.tag_team_pending||[]).map(t=>{
   const leader='Hope '+t.leader_hope+' / Fear '+t.leader_fear+' · Total '+(+t.leader_hope+ +t.leader_fear+ +t.leader_modifier);
   const partner='Hope '+t.partner_hope+' / Fear '+t.partner_fear+' · Total '+(+t.partner_hope+ +t.partner_fear+ +t.partner_modifier);
   const canChoose=cfg.isGm||Number(t.initiator_user_id)===cfg.uid;
   return '<article class="tag-pending"><b>'+esc(t.initiator_name)+' + '+esc(t.partner_name)+'</b><small>Dificuldade '+t.difficulty+'</small><p>Líder: '+esc(leader)+'</p><p>Parceiro: '+esc(partner)+'</p>'+(canChoose?'<div class="actions"><button data-team="'+t.id+'" data-choice="leader">Escolher líder</button><button data-team="'+t.id+'" data-choice="partner">Escolher parceiro</button></div>':'<small>Aguardando escolha do líder.</small>')+'</article>';
  }).join('');
- el.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>act('tag_team_resolve',{roll_id:b.dataset.team,choice:b.dataset.choice}));
+ els.forEach(el=>{el.innerHTML=html;el.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>act('tag_team_resolve',{roll_id:b.dataset.team,choice:b.dataset.choice}));});
 }
 function renderClocks(){
  const el=$('#studio-clocks');
