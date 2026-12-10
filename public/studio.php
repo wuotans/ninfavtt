@@ -58,6 +58,23 @@ function f_token(string $action,int $cid): void {
 </section>
 <aside class="studio-sidebar">
  <?php if($isGm):?>
+ <details class="panel" open><summary>✨ Oficina de IA Gemini</summary>
+  <p class="muted">Crie ilustrações originais com base no mundo e reutilize como cenas.</p>
+  <label>Tipo de criação<select id="ai-asset-type">
+    <option value="region">Mapa mundial / continente</option>
+    <option value="scene">Mapa de combate (top-down)</option>
+    <option value="location">Cidade, castelo ou paisagem</option>
+    <option value="npc">Retrato de NPC</option>
+    <option value="creature">Monstro ou criatura</option>
+    <option value="item">Arma, armadura ou artefato</option>
+    <option value="lore">Ilustração da história</option>
+  </select></label>
+  <label>Título<input id="ai-asset-title" placeholder="Ex.: O Santuário Esquecido" maxlength="150"></label>
+  <label>Descrição<textarea id="ai-studio-prompt" placeholder="Uma floresta ancestral vista de cima, clareiras, ruínas, caminhos e neblina…"></textarea></label>
+  <div class="actions"><button id="ai-studio-generate" type="button">Gerar imagem</button><button class="secondary" id="ai-studio-text" type="button">Criar história</button></div>
+  <div id="ai-studio-results"><p class="muted" id="ai-studio-status"></p><img id="ai-studio-preview" class="cover" hidden alt="Imagem gerada pela IA"><textarea id="ai-studio-output" rows="5" hidden readonly></textarea><button id="ai-studio-use-scene" type="button" hidden>Usar esta imagem como cena</button></div>
+ </details>
+
  <details class="panel" open><summary>✧ Cenas e mapas</summary>
    <form data-action="scene_create" enctype="multipart/form-data" class="studio-form"><label>Nome da cena<input name="name" required placeholder="O templo esquecido"></label><label>Mapa de fundo<input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required></label><button>Criar e apresentar</button></form>
    <button class="secondary" id="fog-all" type="button">Ocultar mapa inteiro</button>
@@ -120,6 +137,6 @@ function f_token(string $action,int $cid): void {
 </aside>
 </div><p role="status" aria-live="polite" id="studio-status" class="studio-toast"></p>
 </main>
-<script>window.NINFA_STUDIO={api:<?=json_encode(url('studio-api.php'))?>,rollApi:<?=json_encode(url('api.php'))?>,csrf:<?=json_encode($csrf)?>,cid:<?=$cid?>,uid:<?=uid()?>,isGm:<?=$isGm?'true':'false'?>};</script>
+<script>window.NINFA_STUDIO={api:<?=json_encode(url('studio-api.php'))?>,rollApi:<?=json_encode(url('api.php'))?>,aiApi:<?=json_encode(url('ai.php'))?>,worldId:<?=json_encode((int)$c['world_id'])?>,csrf:<?=json_encode($csrf)?>,cid:<?=$cid?>,uid:<?=uid()?>,isGm:<?=$isGm?'true':'false'?>};</script>
 <script src="<?=e(url('assets/studio.js'))?>"></script>
 </body></html>
