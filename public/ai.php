@@ -1,5 +1,5 @@
 <?php
-require dirname(__DIR__).'/app/bootstrap.php';
+require (is_dir(__DIR__.'/app') ? __DIR__ : dirname(__DIR__)).'/app/bootstrap.php';
 if(!uid()||!gm())json_out(['error'=>'Acesso restrito'],403);
 if($_SERVER['REQUEST_METHOD']!=='POST')json_out(['error'=>'Método inválido'],405);
 try{
