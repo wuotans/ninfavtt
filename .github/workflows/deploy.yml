@@ -16,6 +16,8 @@ jobs:
       - name: Validate PHP
         run: |
           find app public -name '*.php' -print0 | xargs -0 -n1 php -l
+          node --check public/assets/vtt.js
+          node --check public/assets/studio.js
       - name: Prepare release
         env:
           DB_HOST: ${{ secrets.DB_HOST }}
