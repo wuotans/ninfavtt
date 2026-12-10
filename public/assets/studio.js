@@ -167,24 +167,24 @@ let dragStart=null;
 viewport.addEventListener('wheel',ev=>{ev.preventDefault();zoom(ev.deltaY<0?1.12:.89);},{passive:false});
 viewport.addEventListener('pointerdown',ev=>{
  if(ev.button!==0||ev.target.closest('.scene-token'))return;
- if(tool==='pan'){dragStart={x:ev.clientX,y:ev.clientY,ox:offsetX,oy:offsetY};dragging=true;viewport.setPointerCapture(ev.pointerId);}
+ if(tool==='pan'){dragStart={x:ev.clientX,y:ev.clientY,ox:offsetX,oy:offsetY};dragging=false;viewport.setPointerCapture(ev.pointerId);}
  if(cfg.isGm&&(tool==='fog-hide'||tool==='fog-reveal')){painting=true;lastFog=-1;fogPaint(ev);viewport.setPointerCapture(ev.pointerId);}
  if(cfg.isGm&&tool==='drawing'){drawing=[[point(ev).x,point(ev).y]];viewport.setPointerCapture(ev.pointerId);}
 });
 viewport.addEventListener('pointermove',ev=>{
- if(dragStart){offsetX=dragStart.ox+ev.clientX-dragStart.x;offsetY=dragStart.oy+ev.clientY-dragStart.y;transform();}
+ if(dragStart){if(Math.hypot(ev.clientX-dragStart.x,ev.clientY-dragStart.y)>5)dragging=true;if(dragging){offsetX=dragStart.ox+ev.clientX-dragStart.x;offsetY=dragStart.oy+ev.clientY-dragStart.y;transform();}}
  if(painting)fogPaint(ev);
  if(drawing){const p=point(ev);if(drawing.length<60)drawing.push([p.x,p.y]);renderVectors();}
 });
 viewport.addEventListener('pointerup',async ev=>{
- if(dragStart){dragStart=null;setTimeout(()=>{dragging=false;},30);return;}
+ if(dragStart){dragStart=null;if(dragging)setTimeout(()=>{dragging=false;},30);return;}
  if(painting){painting=false;await act('fog',{scene_id:sceneId,cells:JSON.stringify(fog)});return;}
  if(drawing){const points=drawing;drawing=null;renderVectors();if(points.length>1)await act('object_create',{scene_id:sceneId,kind:'drawing',payload:JSON.stringify({points,color:'#f1cf88'}),visible:1});return;}
 });
 viewport.addEventListener('click',async ev=>{
  if(!sceneId||dragging||painting||ev.target.closest('.scene-token'))return;
  const p=point(ev);
- if(selected&&(tool==='pan'||tool==='measure')){
+ if(selected&&tool==='pan'){
   const action=selected.enemy?'adversary_update':'token_move';
   const payload=selected.enemy?{adversary_id:selected.id,x:p.x,y:p.y}:{character_id:selected.id,x:p.x,y:p.y};
   const ok=await act(action,payload);if(ok){selected=null;hint();}return;
