@@ -1,5 +1,5 @@
 <?php
-require dirname(__DIR__).'/app/bootstrap.php';
+require (is_dir(__DIR__.'/app') ? __DIR__ : dirname(__DIR__)).'/app/bootstrap.php';
 if(!uid())json_out(['error'=>'Autenticação necessária'],401);
 $cid=(int)($_REQUEST['campaign_id']??0);$c=campaign($cid);if(!$c)json_out(['error'=>'Sem acesso à campanha'],403);
 $act=(string)($_REQUEST['action']??'state');
