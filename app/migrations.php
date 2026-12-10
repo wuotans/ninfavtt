@@ -32,8 +32,8 @@ function ninfa_migrate(): array {
  ];
  foreach($missing as $table=>$columns){
   foreach($columns as $column=>$definition){
-   $stmt=db()->prepare("SHOW COLUMNS FROM `$table` LIKE ?");
-   $stmt->execute([$column]);
+   $stmt=db()->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=? LIMIT 1');
+   $stmt->execute([$table,$column]);
    if(!$stmt->fetch())db()->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
   }
  }
