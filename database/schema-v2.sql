@@ -1,0 +1,110 @@
+-- NinfaVTT v2: import after database/schema.sql.
+-- Safe to run again: CREATE TABLE IF NOT EXISTS; never deletes campaigns or uploads.
+CREATE TABLE IF NOT EXISTS campaign_state (
+ campaign_id BIGINT UNSIGNED PRIMARY KEY,
+ active_scene_id BIGINT UNSIGNED NULL,
+ fear INT NOT NULL DEFAULT 0,
+ spotlight VARCHAR(150) NOT NULL DEFAULT '',
+ session_no INT NOT NULL DEFAULT 1,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ CONSTRAINT fk_ninfa_state_campaign FOREIGN KEY(campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS campaign_scenes (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ campaign_id BIGINT UNSIGNED NOT NULL,
+ name VARCHAR(180) NOT NULL,
+ image_path VARCHAR(255) NULL,
+ fog_json MEDIUMTEXT NULL,
+ grid_size INT NOT NULL DEFAULT 50,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(campaign_id),
+ FOREIGN KEY(campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS scene_objects (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ scene_id BIGINT UNSIGNED NOT NULL,
+ kind ENUM('marker','wall','light','drawing','shape') NOT NULL,
+ label VARCHAR(180) NOT NULL DEFAULT '',
+ payload_json MEDIUMTEXT NOT NULL,
+ visible_to_players TINYINT(1) NOT NULL DEFAULT 1,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(scene_id),
+ FOREIGN KEY(scene_id) REFERENCES campaign_scenes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS character_rules (
+ character_id BIGINT UNSIGNED PRIMARY KEY,
+ major_threshold INT NOT NULL DEFAULT 8,
+ severe_threshold INT NOT NULL DEFAULT 14,
+ armor_max INT NOT NULL DEFAULT 0,
+ armor_marked INT NOT NULL DEFAULT 0,
+ experiences_json TEXT NULL,
+ conditions_json TEXT NULL,
+ tag_team_used TINYINT(1) NOT NULL DEFAULT 0,
+ death_status VARCHAR(40) NOT NULL DEFAULT 'alive',
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS domain_cards (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ world_id BIGINT UNSIGNED NOT NULL,
+ name VARCHAR(160) NOT NULL,
+ domain_name VARCHAR(100) NOT NULL DEFAULT '',
+ level_no INT NOT NULL DEFAULT 1,
+ type_name VARCHAR(60) NOT NULL DEFAULT 'Ability',
+ description TEXT NOT NULL,
+ hope_cost INT NOT NULL DEFAULT 0,
+ stress_cost INT NOT NULL DEFAULT 0,
+ image_path VARCHAR(255) NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(world_id),
+ FOREIGN KEY(world_id) REFERENCES worlds(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS character_cards (
+ character_id BIGINT UNSIGNED NOT NULL,
+ card_id BIGINT UNSIGNED NOT NULL,
+ zone ENUM('loadout','vault') NOT NULL DEFAULT 'vault',
+ PRIMARY KEY(character_id,card_id),
+ FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE,
+ FOREIGN KEY(card_id) REFERENCES domain_cards(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS character_inventory (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ character_id BIGINT UNSIGNED NOT NULL,
+ item_name VARCHAR(160) NOT NULL,
+ quantity INT NOT NULL DEFAULT 1,
+ note TEXT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(character_id),
+ FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS adversaries (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ campaign_id BIGINT UNSIGNED NOT NULL,
+ scene_id BIGINT UNSIGNED NULL,
+ name VARCHAR(160) NOT NULL,
+ tier INT NOT NULL DEFAULT 1,
+ difficulty INT NOT NULL DEFAULT 12,
+ hp INT NOT NULL DEFAULT 0,
+ hp_max INT NOT NULL DEFAULT 4,
+ stress INT NOT NULL DEFAULT 0,
+ major_threshold INT NOT NULL DEFAULT 8,
+ severe_threshold INT NOT NULL DEFAULT 14,
+ x DECIMAL(6,4) NOT NULL DEFAULT 0.5,
+ y DECIMAL(6,4) NOT NULL DEFAULT 0.5,
+ visible_to_players TINYINT(1) NOT NULL DEFAULT 0,
+ notes TEXT NULL,
+ image_path VARCHAR(255) NULL,
+ INDEX(campaign_id,scene_id),
+ FOREIGN KEY(campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
+ FOREIGN KEY(scene_id) REFERENCES campaign_scenes(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS countdowns (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ campaign_id BIGINT UNSIGNED NOT NULL,
+ title VARCHAR(180) NOT NULL,
+ progress INT NOT NULL DEFAULT 0,
+ target INT NOT NULL DEFAULT 6,
+ is_public TINYINT(1) NOT NULL DEFAULT 1,
+ INDEX(campaign_id),
+ FOREIGN KEY(campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
