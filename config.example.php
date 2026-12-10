@@ -5,6 +5,9 @@ return [
   'DB_NAME' => 'ninfavtt',
   'DB_USER' => 'ninfavtt_user',
   'DB_PASS' => 'ALTERE_AQUI',
-  'BASE_URL' => '',
+  'BASE_URL' => 'https://pantanalweb.com.br/ninfavtt',
+  'GEMINI_API_KEY' => '',
+  'GEMINI_IMAGE_MODEL' => 'gemini-2.5-flash-image',
+  'GEMINI_TEXT_MODEL' => 'gemini-2.5-flash',
   'APP_KEY' => 'SUBSTITUA_POR_STRING_ALEATORIA_DE_PELO_MENOS_32_CARACTERES',
 ];
