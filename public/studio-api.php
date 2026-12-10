@@ -41,9 +41,10 @@ function campaign_state_payload(array $c,bool $isGm): array {
  if(!$isGm)$foeSql.=' AND visible_to_players=1';
  $foes=all($foeSql,$scene?[$c['id'],$scene['id']]:[$c['id']]);
  $chars=all('SELECT c.id,c.user_id,c.name,c.class_name,c.hp,c.hp_max,c.stress,c.stress_max,c.hope,c.armor,c.x,c.y,r.major_threshold,r.severe_threshold,r.armor_max,r.armor_marked,r.death_status FROM characters c LEFT JOIN character_rules r ON r.character_id=c.id WHERE c.campaign_id=?',[$c['id']]);
+ $pending=all('SELECT t.*,a.name initiator_name,b.name partner_name FROM tag_team_rolls t JOIN characters a ON a.id=t.initiator_id JOIN characters b ON b.id=t.partner_id WHERE t.campaign_id=? AND t.chosen IS NULL'.($isGm?'':' AND (a.user_id=? OR b.user_id=?)').' ORDER BY t.id DESC LIMIT 8',$isGm?[$c['id']]:[$c['id'],uid(),uid()]);
  $clocks=all('SELECT id,title,progress,target,is_public FROM countdowns WHERE campaign_id=?'.($isGm?'':' AND is_public=1').' ORDER BY id',[$c['id']]);
  $sceneData=$scene?['id'=>(int)$scene['id'],'name'=>$scene['name'],'map'=>$scene['image_path']?url($scene['image_path']):null,'fog'=>json_decode((string)$scene['fog_json'],true)??[],'grid_size'=>(int)$scene['grid_size']]:null;
- return ['scene'=>$sceneData,'scenes'=>$scenes,'objects'=>$objects,'adversaries'=>$foes,'characters'=>$chars,'clocks'=>$clocks,'fear'=>(int)$meta['fear'],'spotlight'=>$meta['spotlight'],'session_no'=>(int)$meta['session_no'],'is_gm'=>$isGm];
+ return ['scene'=>$sceneData,'scenes'=>$scenes,'objects'=>$objects,'adversaries'=>$foes,'characters'=>$chars,'clocks'=>$clocks,'fear'=>(int)$meta['fear'],'spotlight'=>$meta['spotlight'],'session_no'=>(int)$meta['session_no'],'rest_index'=>(int)$meta['rest_index'],'rest_kind'=>$meta['rest_kind'],'tag_team_pending'=>$pending,'is_gm'=>$isGm];
 }
 $act=(string)($_REQUEST['action']??'state');
 if($_SERVER['REQUEST_METHOD']==='GET'){
@@ -126,6 +127,7 @@ try{
  if($act==='new_session'){
   only_gm($isGm);
   q('UPDATE campaign_state SET session_no=session_no+1 WHERE campaign_id=?',[$cid]);
+  q('DELETE FROM tag_team_rolls WHERE campaign_id=? AND chosen IS NULL',[$cid]);
   q('UPDATE character_rules r INNER JOIN characters c ON c.id=r.character_id SET r.tag_team_used=0 WHERE c.campaign_id=?',[$cid]);
   game_event($cid,'session','Nova sessão iniciada.');game_revision($cid);json_out(['ok'=>true]);
  }
@@ -230,26 +232,82 @@ try{
   else q('UPDATE character_inventory SET quantity=? WHERE id=?',[$quantity,$item['id']]);
   game_revision($cid);json_out(['ok'=>true]);
  }
+ if($act==='rest_start'){
+  only_gm($isGm);
+  $kind=field_text('kind',12);if(!in_array($kind,['short','long'],true))throw new RuntimeException('Tipo de descanso inválido.');
+  $meta=one('SELECT * FROM campaign_state WHERE campaign_id=?',[$cid]);
+  if($kind==='short'&&(int)$meta['short_rest_streak']>=3)throw new RuntimeException('Após três descansos curtos, o próximo deve ser longo.');
+  $pcs=(int)one('SELECT COUNT(*) n FROM characters WHERE campaign_id=?',[$cid])['n'];
+  $fear=random_int(1,4)+($kind==='long'?$pcs:0);
+  q('UPDATE campaign_state SET rest_index=rest_index+1,rest_kind=?,short_rest_streak=?,fear=LEAST(99,fear+?) WHERE campaign_id=?',[
+    $kind,$kind==='short'?(int)$meta['short_rest_streak']+1:0,$fear,$cid]);
+  game_event($cid,'rest','A mestra iniciou descanso '.($kind==='short'?'curto':'longo').'. Fear +'.$fear.'. Cada personagem pode escolher até duas ações.');
+  game_revision($cid);json_out(['ok'=>true,'fear'=>$fear]);
+ }
  if($act==='downtime'){
   $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
-  $move=field_text('move',30);$tier=(int)ceil(max(1,(int)$ch['level_no'])/2);
-  if(!in_array($move,['wounds','stress','armor','prepare'],true))throw new RuntimeException('Ação de descanso inválida.');
-  $amount=$move==='prepare'?1:random_int(1,4)+$tier;
+  $meta=one('SELECT rest_index,rest_kind FROM campaign_state WHERE campaign_id=?',[$cid]);
+  $kind=(string)$meta['rest_kind'];$rest=(int)$meta['rest_index'];
+  if($rest===0||!in_array($kind,['short','long'],true))throw new RuntimeException('A mestra precisa iniciar um descanso.');
+  $move=field_text('move',30);
+  if(!in_array($move,['wounds','stress','armor','prepare','project'],true)||($move==='project'&&$kind!=='long'))throw new RuntimeException('Ação de descanso inválida.');
+  $tier=(int)$ch['level_no']<=2?1:((int)$ch['level_no']<=4?2:((int)$ch['level_no']<=7?3:4));
+  $amount=($move==='prepare'||$move==='project')?1:($kind==='long'?1000:random_int(1,4)+$tier);
+  rule_init((int)$ch['id']);
+  $reservation=q('UPDATE character_rules SET rest_moves=IF(rest_index=?,rest_moves+1,1),rest_index=? WHERE character_id=? AND (rest_index<>? OR rest_moves<2)',[$rest,$rest,$ch['id'],$rest]);
+  if(!$reservation->rowCount())throw new RuntimeException('Este personagem já realizou duas ações neste descanso.');
   if($move==='wounds')q('UPDATE characters SET hp=GREATEST(0,hp-?) WHERE id=?',[$amount,$ch['id']]);
   elseif($move==='stress')q('UPDATE characters SET stress=GREATEST(0,stress-?) WHERE id=?',[$amount,$ch['id']]);
-  elseif($move==='armor'){rule_init((int)$ch['id']);q('UPDATE character_rules SET armor_marked=GREATEST(0,armor_marked-?) WHERE character_id=?',[$amount,$ch['id']]);}
-  else q('UPDATE characters SET hope=LEAST(6,hope+1) WHERE id=?',[$ch['id']]);
-  game_event($cid,'downtime',$ch['name'].' realizou descanso: '.$move.' ('.$amount.').');
+  elseif($move==='armor')q('UPDATE character_rules SET armor_marked=GREATEST(0,armor_marked-?) WHERE character_id=?',[$amount,$ch['id']]);
+  elseif($move==='prepare')q('UPDATE characters SET hope=LEAST(6,hope+1) WHERE id=?',[$ch['id']]);
+  if($kind==='long')q("UPDATE character_rules SET death_status='alive' WHERE character_id=? AND death_status='unconscious'",[$ch['id']]);
+  game_event($cid,'downtime',$ch['name'].' realizou '.$move.' em descanso '.$kind.' ('.($amount===1000?'completo':$amount).').');
   game_revision($cid);json_out(['ok'=>true,'amount'=>$amount]);
  }
  if($act==='tag_team'){
-  $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);$partner=(int)($_POST['partner_id']??0);
+  $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
+  $partner=(int)($_POST['partner_id']??0);
   if($partner===(int)$ch['id']||!one('SELECT id FROM characters WHERE id=? AND campaign_id=?',[$partner,$cid]))throw new RuntimeException('Escolha outro personagem.');
+  $difficulty=field_int('difficulty',1,40,12);$m1=field_int('modifier',-20,20);$m2=field_int('partner_modifier',-20,20);
   rule_init((int)$ch['id']);$rule=one('SELECT * FROM character_rules WHERE character_id=?',[$ch['id']]);
-  if((int)$rule['tag_team_used']||((int)$ch['hope'])<3)throw new RuntimeException('Tag Team indisponível nesta sessão ou Hope insuficiente.');
-  q('UPDATE characters SET hope=hope-3 WHERE id=?',[$ch['id']]);q('UPDATE character_rules SET tag_team_used=1 WHERE character_id=?',[$ch['id']]);
-  game_event($cid,'tag_team',$ch['name'].' iniciou um Tag Team Roll (3 Hope gastos). Ambos os jogadores devem rolar e escolher o resultado narrativo em conjunto.');
-  game_revision($cid);json_out(['ok'=>true]);
+  if((int)$rule['tag_team_used']||(int)$ch['hope']<3)throw new RuntimeException('Tag Team indisponível nesta sessão ou Hope insuficiente.');
+  db()->beginTransaction();
+  try{
+   $updated=q('UPDATE characters SET hope=hope-3 WHERE id=? AND hope>=3',[$ch['id']]);
+   $limited=q('UPDATE character_rules SET tag_team_used=1 WHERE character_id=? AND tag_team_used=0',[$ch['id']]);
+   if(!$updated->rowCount()||!$limited->rowCount())throw new RuntimeException('Tag Team não está mais disponível.');
+   $h1=random_int(1,12);$f1=random_int(1,12);$h2=random_int(1,12);$f2=random_int(1,12);
+   q('INSERT INTO tag_team_rolls(campaign_id,initiator_id,partner_id,leader_hope,leader_fear,leader_modifier,partner_hope,partner_fear,partner_modifier,difficulty) VALUES(?,?,?,?,?,?,?,?,?,?)',[
+    $cid,$ch['id'],$partner,$h1,$f1,$m1,$h2,$f2,$m2,$difficulty]);
+   $rollId=(int)db()->lastInsertId();db()->commit();
+  }catch(Throwable $ex){db()->rollBack();throw $ex;}
+  game_event($cid,'tag_team',$ch['name'].' começou Tag Team. Os dois resultados estão disponíveis para escolha.');
+  game_revision($cid);
+  json_out(['ok'=>true,'roll_id'=>$rollId,'leader'=>['hope'=>$h1,'fear'=>$f1,'total'=>$h1+$f1+$m1],'partner'=>['hope'=>$h2,'fear'=>$f2,'total'=>$h2+$f2+$m2]]);
+ }
+ if($act==='tag_team_resolve'){
+  $id=(int)($_POST['roll_id']??0);$choice=field_text('choice',12);
+  if(!in_array($choice,['leader','partner'],true))throw new RuntimeException('Resultado inválido.');
+  $roll=one('SELECT t.*,ch.user_id FROM tag_team_rolls t JOIN characters ch ON ch.id=t.initiator_id WHERE t.id=? AND t.campaign_id=?',[$id,$cid]);
+  if(!$roll||$roll['chosen']!==null||(!$isGm&&(int)$roll['user_id']!==uid()))throw new RuntimeException('Tag Team já resolvido ou indisponível.');
+  db()->beginTransaction();
+  try{
+   $changed=q('UPDATE tag_team_rolls SET chosen=? WHERE id=? AND chosen IS NULL',[$choice,$id]);
+   if(!$changed->rowCount())throw new RuntimeException('Tag Team já resolvido.');
+   $h=(int)$roll[$choice.'_hope'];$f=(int)$roll[$choice.'_fear'];
+   $total=$h+$f+(int)$roll[$choice.'_modifier'];$crit=$h===$f;
+   $fearGain=$f>$h?2:0;
+   if($h>$f||$crit){
+    q('UPDATE characters SET hope=LEAST(6,hope+1)'.($crit?',stress=GREATEST(0,stress-1)':'').' WHERE id IN (?,?)',[$roll['initiator_id'],$roll['partner_id']]);
+   }
+   if($fearGain)q('UPDATE campaign_state SET fear=LEAST(99,fear+?) WHERE campaign_id=?',[$fearGain,$cid]);
+   $outcome=$crit?'Sucesso crítico':($total>=(int)$roll['difficulty']?'Sucesso':'Falha').' com '.($h>$f?'Hope':'Fear');
+   q('INSERT INTO rolls(campaign_id,user_id,character_id,action_name,hope_die,fear_die,modifier,difficulty,total,outcome) SELECT ?,ch.user_id,ch.id,?,?,?,?,?,?,? FROM characters ch WHERE ch.id IN (?,?)',[
+     $cid,'Tag Team',$h,$f,(int)$roll[$choice.'_modifier'],(int)$roll['difficulty'],$total,$outcome,$roll['initiator_id'],$roll['partner_id']]);
+   db()->commit();
+  }catch(Throwable $ex){db()->rollBack();throw $ex;}
+  game_event($cid,'tag_team','Tag Team resolvido: '.$outcome.' ('.$total.' vs '.$roll['difficulty'].').');
+  game_revision($cid);json_out(['ok'=>true,'total'=>$total,'outcome'=>$outcome,'fear_gain'=>$fearGain]);
  }
  if($act==='death_move'){
   $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
