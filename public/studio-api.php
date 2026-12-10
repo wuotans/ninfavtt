@@ -96,6 +96,11 @@ try{
   q('DELETE o FROM scene_objects o INNER JOIN campaign_scenes s ON s.id=o.scene_id WHERE o.id=? AND s.campaign_id=?',[(int)($_POST['object_id']??0),$cid]);
   game_revision($cid);json_out(['ok'=>true]);
  }
+ if($act==='token_move'){
+  $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
+  [$x,$y]=validate_xy($_POST['x']??null,$_POST['y']??null);
+  q('UPDATE characters SET x=?,y=? WHERE id=?',[$x,$y,$ch['id']]);game_revision($cid);json_out(['ok'=>true]);
+ }
  if($act==='scene_delete'){
   only_gm($isGm);$s=belongs_scene((int)($_POST['scene_id']??0),$cid);
   q('UPDATE campaign_state SET active_scene_id=NULL WHERE campaign_id=? AND active_scene_id=?',[$cid,$s['id']]);
