@@ -93,7 +93,8 @@ function apply_action(): void {
    $fields=['agility','strength','finesse','instinct','presence','knowledge','hp','hp_max','stress','stress_max','hope','evasion','armor','level_no'];
    $values=[];foreach($fields as $f){$values[$f]=max(-5,min(100,(int)($_POST[$f]??$ch[$f])));}
    foreach(['hp','stress','armor'] as $f)$values[$f]=max(0,$values[$f]);
-   $values['hope']=max(0,min(6,$values['hope']));$values['level_no']=max(1,min(10,$values['level_no']));
+   $hopeCap=6-(int)(one('SELECT hope_slots_lost FROM character_rules WHERE character_id=?',[$ch['id']])['hope_slots_lost']??0);
+   $values['hope']=max(0,min($hopeCap,$values['hope']));$values['level_no']=max(1,min(10,$values['level_no']));
    $sets=implode(',',array_map(fn($f)=>"$f=?",$fields));
    q("UPDATE characters SET $sets,notes=? WHERE id=?",array_merge(array_values($values),[mb_substr((string)($_POST['notes']??''),0,20000),$ch['id']]));
    redirect('index.php?page=table&id='.$id);
