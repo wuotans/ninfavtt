@@ -35,6 +35,9 @@ Uma configuração comum na HostGator é manter `app/`, `config.php` e `database
 - Servidor autoritativo para rolagens (sem confiar nos dados rolados pelo navegador).
 - Dados privados de mundo não são incluídos nas respostas para jogadores.
 
+## Atenção à estrutura de hospedagem
+O projeto usa caminhos relativos baseados em `dirname(__DIR__)`. Se copiar **somente** os arquivos de `public/` para `public_html/`, será necessário ajustar os imports em `index.php`, `api.php` e `install.php` para apontar a `app/` fora da pasta pública. Como alternativa, configure o DocumentRoot da aplicação diretamente para `public/`, mantendo todo o repositório acima do diretório público. Não exponha `app/`, `config.php` ou `database/` pela web.
+
 ## Status e próximos passos
 Esta é uma **primeira implementação de base**, não um VTT final com todas as regras do Daggerheart. Combate completo, cartas de domínio, visão/fog-of-war, controle de permissões por token e geração efetiva de ilustrações com IA serão evoluídos depois. Ainda não existe infraestrutura para hospedagem, usuários reais nem API de imagens configurada.
 
