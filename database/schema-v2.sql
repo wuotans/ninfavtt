@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS campaign_state (
  fear INT NOT NULL DEFAULT 0,
  spotlight VARCHAR(150) NOT NULL DEFAULT '',
  session_no INT NOT NULL DEFAULT 1,
+ rest_index INT NOT NULL DEFAULT 0,
+ rest_kind VARCHAR(12) NOT NULL DEFAULT '',
+ short_rest_streak INT NOT NULL DEFAULT 0,
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  CONSTRAINT fk_ninfa_state_campaign FOREIGN KEY(campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -40,6 +43,9 @@ CREATE TABLE IF NOT EXISTS character_rules (
  experiences_json TEXT NULL,
  conditions_json TEXT NULL,
  tag_team_used TINYINT(1) NOT NULL DEFAULT 0,
+ hope_slots_lost INT NOT NULL DEFAULT 0,
+ rest_index INT NOT NULL DEFAULT 0,
+ rest_moves INT NOT NULL DEFAULT 0,
  death_status VARCHAR(40) NOT NULL DEFAULT 'alive',
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  FOREIGN KEY(character_id) REFERENCES characters(id) ON DELETE CASCADE
@@ -107,4 +113,24 @@ CREATE TABLE IF NOT EXISTS countdowns (
  is_public TINYINT(1) NOT NULL DEFAULT 1,
  INDEX(campaign_id),
  FOREIGN KEY(campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tag_team_rolls (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ campaign_id BIGINT UNSIGNED NOT NULL,
+ initiator_id BIGINT UNSIGNED NOT NULL,
+ partner_id BIGINT UNSIGNED NOT NULL,
+ leader_hope INT NOT NULL,
+ leader_fear INT NOT NULL,
+ leader_modifier INT NOT NULL DEFAULT 0,
+ partner_hope INT NOT NULL,
+ partner_fear INT NOT NULL,
+ partner_modifier INT NOT NULL DEFAULT 0,
+ difficulty INT NOT NULL DEFAULT 12,
+ chosen VARCHAR(12) NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(campaign_id),
+ FOREIGN KEY(campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
+ FOREIGN KEY(initiator_id) REFERENCES characters(id) ON DELETE CASCADE,
+ FOREIGN KEY(partner_id) REFERENCES characters(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
