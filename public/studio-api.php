@@ -323,7 +323,7 @@ try{
   $choice=field_text('choice',30);if(!in_array($choice,['blaze','avoid','risk'],true))throw new RuntimeException('Escolha inválida.');
   rule_init((int)$ch['id']);
   $rule=one('SELECT * FROM character_rules WHERE character_id=?',[$ch['id']]);
-  if(in_array($rule['death_status'],['dead','blaze'],true))throw new RuntimeException('A mestra precisa resolver o estado de morte atual.');
+  if($rule['death_status']!=='alive')throw new RuntimeException('Death Move já resolvido ou personagem inconsciente.');
   $message='';
   if($choice==='blaze'){
    q("UPDATE character_rules SET death_status='blaze' WHERE character_id=?",[$ch['id']]);
@@ -345,7 +345,7 @@ try{
     q('UPDATE characters SET hp=0,stress=0 WHERE id=?',[$ch['id']]);
     $message='Risk It All: duplo '.$h.'! Sucesso crítico; recupera todos os HP e Stress.';
    }else{
-    $hpHeal=field_int('heal_hp',0,$h,min((int)$ch['hp'],$h));
+    $hpHeal=isset($_POST['heal_hp']) && $_POST['heal_hp']!==''?field_int('heal_hp',0,$h):min((int)$ch['hp'],$h);
     $stressHeal=$h-$hpHeal;
     q("UPDATE character_rules SET death_status='alive' WHERE character_id=?",[$ch['id']]);
     q('UPDATE characters SET hp=GREATEST(0,hp-?),stress=GREATEST(0,stress-?) WHERE id=?',[$hpHeal,$stressHeal,$ch['id']]);
