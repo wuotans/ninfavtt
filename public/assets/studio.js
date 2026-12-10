@@ -30,8 +30,11 @@ function renderScene(){
  $('#scene-background').style.backgroundImage=s?.map?'url('+JSON.stringify(s.map)+')':'none';
  $('#scene-background').classList.toggle('empty',!s?.map);
  if(!painting)fog=Array.isArray(s?.fog)&&s.fog.length===384?s.fog.map(n=>n?1:0):Array(384).fill(0);
- renderVectors();renderTokens();renderFog();renderClocks();renderCharacters();
+ renderVectors();renderTokens();renderFog();renderClocks();renderCharacters();renderPendingTagTeam();renderObjectList();
  if(cfg.isGm){$('#fear-value').textContent=state.fear;$('#session-number').textContent=state.session_no;
+ $('#rest-state').textContent=state.rest_index?(state.rest_kind==='short'?'Descanso curto':'Descanso longo')+' #'+state.rest_index:'Sem descanso iniciado';
+ $('#scene-darkness').checked=!!state.objects.find(o=>o.kind==='shape'&&o.label==='scene-darkness'&&o.payload?.on);
+
  const spot=$('#spotlight-input');if(document.activeElement!==spot)spot.value=state.spotlight||'';
  }
 }
@@ -66,10 +69,31 @@ function renderTokens(){
 function renderFog(){
  if(!state?.scene){fogSvg.innerHTML='';return;}
  let html='';
+ const dark=state.objects?.find(o=>o.kind==='shape'&&o.label==='scene-darkness'&&o.payload?.on);
+ if(dark){
+  const holes=(state.objects||[]).filter(o=>o.kind==='light').map(o=>'<circle cx="'+(o.payload.x*1000)+'" cy="'+(o.payload.y*1000)+'" r="'+(o.payload.radius*1000)+'" fill="black"/>').join('');
+  html='<defs><mask id="ninfa-light-cut"><rect x="0" y="0" width="1000" height="1000" fill="white"/>'+holes+'</mask></defs><rect width="1000" height="1000" fill="#02050b" fill-opacity="'+(cfg.isGm?'.25':'.78')+'" mask="url(#ninfa-light-cut)"/>';
+ }
  for(let n=0;n<384;n++)if(fog[n]){const x=n%24,y=Math.floor(n/24);
  html+='<rect x="'+(x*1000/24)+'" y="'+(y*1000/16)+'" width="'+(1000/24+.2)+'" height="'+(1000/16+.2)+'" fill="#070e19" fill-opacity="'+(cfg.isGm ? 0.44 : 0.97)+'"/>';
  }
  fogSvg.innerHTML=html;
+}
+function renderObjectList(){
+ if(!cfg.isGm)return;
+ const el=$('#studio-object-list');if(!el)return;
+ el.innerHTML=(state?.objects||[]).filter(o=>o.label!=='scene-darkness').map(o=>'<div class="object-row"><span>'+esc(o.label||o.kind)+' <small>('+esc(o.kind)+')</small></span><button type="button" class="secondary" data-remove-object="'+o.id+'">✕</button></div>').join('')||'<small>Nenhum marcador, parede ou luz nesta cena.</small>';
+ el.querySelectorAll('[data-remove-object]').forEach(btn=>btn.onclick=()=>{if(confirm('Excluir este objeto do mapa?'))act('object_delete',{object_id:btn.dataset.removeObject});});
+}
+function renderPendingTagTeam(){
+ const el=$('#studio-tag-team');if(!el)return;
+ el.innerHTML=(state?.tag_team_pending||[]).map(t=>{
+  const leader='Hope '+t.leader_hope+' / Fear '+t.leader_fear+' · Total '+(+t.leader_hope+ +t.leader_fear+ +t.leader_modifier);
+  const partner='Hope '+t.partner_hope+' / Fear '+t.partner_fear+' · Total '+(+t.partner_hope+ +t.partner_fear+ +t.partner_modifier);
+  const canChoose=cfg.isGm||Number(t.initiator_user_id)===cfg.uid;
+  return '<article class="tag-pending"><b>'+esc(t.initiator_name)+' + '+esc(t.partner_name)+'</b><small>Dificuldade '+t.difficulty+'</small><p>Líder: '+esc(leader)+'</p><p>Parceiro: '+esc(partner)+'</p>'+(canChoose?'<div class="actions"><button data-team="'+t.id+'" data-choice="leader">Escolher líder</button><button data-team="'+t.id+'" data-choice="partner">Escolher parceiro</button></div>':'<small>Aguardando escolha do líder.</small>')+'</article>';
+ }).join('');
+ el.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>act('tag_team_resolve',{roll_id:b.dataset.team,choice:b.dataset.choice}));
 }
 function renderClocks(){
  const el=$('#studio-clocks');
@@ -129,6 +153,9 @@ document.querySelectorAll('[data-tool]').forEach(btn=>btn.onclick=()=>setTool(bt
 if(cfg.isGm){
  $('#fog-all').onclick=()=>{if(!sceneId)return;fog=Array(384).fill(1);renderFog();act('fog',{scene_id:sceneId,cells:JSON.stringify(fog)});};
  $('#fog-clear').onclick=()=>{if(!sceneId)return;fog=Array(384).fill(0);renderFog();act('fog',{scene_id:sceneId,cells:JSON.stringify(fog)});};
+ $('#scene-darkness').onchange=ev=>{if(sceneId)act('darkness',{scene_id:sceneId,enabled:ev.target.checked?1:0});};
+ $('#rest-short').onclick=()=>{if(confirm('Iniciar descanso curto? O GM receberá 1d4 Fear.'))act('rest_start',{kind:'short'});};
+ $('#rest-long').onclick=()=>{if(confirm('Iniciar descanso longo? O GM receberá 1d4 Fear + número de PCs.'))act('rest_start',{kind:'long'});};
  $('#scene-delete').onclick=()=>{if(sceneId&&confirm('Excluir esta cena e seus marcadores? Os personagens não serão apagados.'))act('scene_delete',{scene_id:sceneId});};
  $('#new-session').onclick=()=>{if(confirm('Iniciar nova sessão e liberar Tag Team?'))act('new_session');};
 }
