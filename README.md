@@ -1,53 +1,113 @@
 # NinfaVTT
 
-Plataforma web de RPG de mesa, feita para campanhas de **Daggerheart**, em português, com prioridade para a experiência da mestra e para construir mundos antes da primeira sessão.
+Mesa virtual de RPG em português para campanhas de **Daggerheart**, com editor de mundos, mapas multiplayer e IA Gemini. Desenvolvido com **PHP 8.1+, MySQL e JavaScript**, sem Docker, para hospedagem compartilhada HostGator.
 
-## Recursos da primeira versão
-- Instalação guiada e autenticação com senhas armazenadas via `password_hash`.
-- Painel para criar vários mundos independentes, com descrições, imagens e lore.
-- Gerenciamento de localizações, NPCs, personagens, anotações, itens, histórias e cenas através de registros organizados por mundo.
-- Editor de capítulos, anotações e conteúdo com visibilidade pública, privada ou para a mestra.
-- Biblioteca de imagens: upload local de PNG, JPG, GIF e WebP, e associação de imagem aos registros.
-- Geração de **prompts de imagem** personalizados (não gera imagens sem serviço de IA configurado).
-- Campanhas, convites de participantes por código e vínculo de personagens.
-- Mesa compartilhada por campanha, com posições de tokens, mapa enviado pela mestra, anotações da sessão e atualizações por polling.
-- Rolagens de Duality Dice (2d12), com cálculo de resultado, esperança/medo e histórico persistente.
-- Fichas editáveis com atributos de Daggerheart, HP, stress, esperança e evasão.
+## Links
+- Repositório: https://github.com/wuotans/ninfavtt
+- Produção planejada: https://pantanalweb.com.br/ninfavtt/
+- Criar primeira conta após deploy: https://pantanalweb.com.br/ninfavtt/install.php
+- Aplicar migrações, logado como admin: https://pantanalweb.com.br/ninfavtt/migrate.php
+- Regras SRD: https://www.daggerheart.com/
 
-## Hospedagem
-Projetado para PHP >= 8.1, MySQL >= 8 e hospedagem compartilhada com Apache (HostGator/cPanel). Não exige Docker nem daemon WebSocket. Sincronização inicial via polling.
+## Configurar GitHub Secrets
 
-### Instalação
-1. Configure o DocumentRoot para `public/` ou envie **o conteúdo** de `public/` para a pasta pública. O diretório `app/` e o arquivo `config.php` precisam ficar fora da pasta pública.
-2. Copie `config.example.php` para `config.php` e preencha os valores do banco, `BASE_URL` e `APP_KEY` (string aleatória longa).
-3. Importe `database/schema.sql` no MySQL.
-4. Abra `/install.php`, crie a primeira conta de mestra e **remova/renomeie** o instalador após concluir. O instalador só está disponível se nenhum usuário existir no banco.
-5. Entre em `/index.php`. A primeira conta é a administradora e mestra.
-6. A pasta `public/uploads/` precisa ter permissão de escrita pelo PHP. Nunca execute scripts enviados para ela.
+Settings → Secrets and variables → Actions → Repository secrets:
 
-Uma configuração comum na HostGator é manter `app/`, `config.php` e `database/` fora de `public_html`, copiando `public/` para o diretório publicado. Para simplificar o ambiente local, o servidor embutido pode ser iniciado em `public/` com `php -S localhost:8080`; nesse caso `index.php` precisa alcançar `../app/`.
+| Nome | Descrição |
+|---|---|
+| `FTP_SERVER` | Domínio FTP correspondente ao certificado TLS da HostGator |
+| `FTP_USERNAME` | Usuário FTP |
+| `FTP_PASSWORD` | Senha FTP |
+| `DB_HOST` | Servidor MySQL (geralmente `localhost`) |
+| `DB_NAME` | Banco de dados criado no cPanel |
+| `DB_USER` | Usuário MySQL com acesso ao banco |
+| `DB_PASS` | **Senha MySQL obrigatória** |
+| `APP_KEY` | Chave aleatória de 32 bytes em hexadecimal (`openssl rand -hex 32`) |
+| `GEMINI_API_KEY` | Chave do Gemini API (restrita e rotacionada) |
+| `FTP_SERVER_DIR` | Opcional, destino FTP; padrão `/public_html/ninfavtt/` |
+| `INSTALL_TOKEN` | Opcional, token de instalação com ao menos 16 caracteres |
 
-### Segurança
-- Ações de escrita usam CSRF token e checagem de login/role.
-- Imagens são validadas via MIME, com limite de 8MB e nomes randômicos.
-- `uploads/.htaccess` impede execução de arquivos PHP sob Apache.
-- Consultas com PDO parametrizado e HTML escapado.
-- Servidor autoritativo para rolagens (sem confiar nos dados rolados pelo navegador).
-- Dados privados de mundo não são incluídos nas respostas para jogadores.
+O workflow **não usa CPANEL_USER**. O FTP deve ter permissão de gravação em `public_html/ninfavtt`.
 
-## Atenção à estrutura de hospedagem
-O projeto usa caminhos relativos baseados em `dirname(__DIR__)`. Se copiar **somente** os arquivos de `public/` para `public_html/`, será necessário ajustar os imports em `index.php`, `api.php` e `install.php` para apontar a `app/` fora da pasta pública. Como alternativa, configure o DocumentRoot da aplicação diretamente para `public/`, mantendo todo o repositório acima do diretório público. Não exponha `app/`, `config.php` ou `database/` pela web.
+**Atenção**: se seu usuário FTP tem como raiz `public_html/`, cadastre `FTP_SERVER_DIR` com `/ninfavtt/` em vez de `/public_html/ninfavtt/`. Confira onde o FTP deposita arquivos antes de abrir o instalador. Evite usar um endereço IP no FTP_SERVER se o certificado FTPS está emitido para um nome DNS.
 
-## Status e próximos passos
-Esta é uma **primeira implementação de base**, não um VTT final com todas as regras do Daggerheart. Combate completo, cartas de domínio, visão/fog-of-war, controle de permissões por token e geração efetiva de ilustrações com IA serão evoluídos depois. Ainda não existe infraestrutura para hospedagem, usuários reais nem API de imagens configurada.
+## Instalação inicial
 
-O Daggerheart é propriedade de seus respectivos titulares. NinfaVTT não inclui artes, textos de cartas ou livros oficiais; os usuários podem criar conteúdo próprio e observar as licenças aplicáveis.
+1. No cPanel, crie o banco MySQL e um usuário com permissões para esse banco.
+2. Preencha os Secrets, principalmente `DB_PASS`.
+3. Em Actions → **Deploy NinfaVTT (HostGator)**, execute `workflow_dispatch`, ou faça push na branch `main`.
+4. Confira se a etapa **Publish over FTPS** terminou com sucesso. O deploy não cria banco pelo FTP: apenas instala as tabelas no primeiro acesso autenticado ao instalador.
+5. Entre em `https://pantanalweb.com.br/ninfavtt/install.php`.
+6. Informe o `INSTALL_TOKEN`, se configurado. Caso contrário, utilize a **senha do MySQL** cadastrada em `DB_PASS` como código de instalação (mínimo 12 caracteres).
+7. Crie o usuário administrador e faça login.
+8. Acesse `https://pantanalweb.com.br/ninfavtt/` e crie um mundo, uma campanha e um mapa.
 
-### Organização
-- `app/bootstrap.php`: autenticação, sessão, PDO e helpers
-- `app/actions.php`: regras de escrita e validação
-- `public/index.php`: interface e rotas
-- `public/api.php`: sincronização da mesa
-- `public/install.php`: criação do primeiro usuário
-- `public/assets/`: CSS e JavaScript
-- `database/schema.sql`: estrutura de dados
+Se o site já tiver usuários anteriores, acesse `migrate.php` logado como administrador para aplicar a migração v2 sem apagar os dados existentes.
+
+**Importante:** a versão de produção ainda precisa ser testada em uma conta HostGator real. Se as extensões PHP `pdo_mysql`, `curl`, `mbstring` ou `fileinfo` não estiverem habilitadas, configure-as no cPanel.
+
+## Organização do deploy
+
+A Action monta uma pasta temporária `release/` e envia para `public_html/ninfavtt/`:
+
+```text
+public_html/ninfavtt/
+├── .htaccess
+├── app/                   # acesso HTTP negado
+├── database/              # acesso HTTP negado
+├── config.php             # gerado a partir de Secrets; HTTP negado
+├── assets/
+├── uploads/               # imagens persistentes
+├── index.php
+├── studio.php             # nova mesa
+├── studio-api.php
+├── ai.php
+├── api.php
+├── install.php
+└── migrate.php
+```
+
+O `.htaccess` bloqueia acesso ao PHP privado, SQL e configuração. O deploy não usa limpeza total e exclui imagens do sincronizador FTP, mas **é recomendável fazer backup do banco e dos arquivos `uploads/`** antes de atualizações. Não utilize o FTP-Deploy-Action com `dangerous-clean-slate: true`.
+
+## Funcionalidades implementadas em código
+
+### Criação de mundos
+- Mundo com capa e introdução editáveis.
+- Enciclopédia de regiões, facções, NPCs, criaturas, itens, capítulos, missões, locais, cenas e anotações.
+- Relações pai/filho, edição, exclusão, visibilidade privada/pública e imagens.
+- Geração de arte original com Gemini, categorizada e salva como registro do mundo.
+- Assistente narrativo do Gemini com contexto dos registros já cadastrados (o texto retornado deve ser revisado pela mestra).
+
+### Campanhas e VTT
+- Contas, convite de campanha, ficha de personagem e dados compartilhados.
+- Mesa clássica e **Estúdio avançado** (`studio.php?id=ID`), ambos associados à mesma campanha.
+- Upload de mapas e biblioteca de cenas; publicar cena a partir de imagens geradas pela IA.
+- Zoom, pan, grid, medição aproximada, marcadores, desenho livre, paredes visuais, luzes, ambiente escuro e neblina de guerra por células.
+- Tokens de jogadores e adversários, movimentação via controles autorizados, chat e eventos.
+- **Limitações atuais:** não há linha de visão segura por personagem, bloqueio físico de movimento por paredes, renderização 3D ou WebSocket. Mapas e máscaras são sincronizados por polling a cada alguns segundos; arquivos de imagens são públicos mediante URL não indexada e não devem conter segredos reais. Fog of War é uma ferramenta narrativa visual, não um mecanismo de proteção criptográfica.
+
+### Mecânicas Daggerheart
+- Duality Dice, sucesso/falha com Hope ou Fear, crítico, rolagens de reação, vantagem/desvantagem.
+- Fear do GM, Spotlight, HP/Stress/Hope, dano por Major/Severe, Armor Slots, dano massivo opcional.
+- Contadores, adversários, dados de dano, dano crítico, experiências e condições customizadas.
+- Cartas de domínio originais criadas pela mestra; Loadout (até cinco cartas) e Vault; consumo de Hope/Stress ao utilizar cartas.
+- Inventário, descansos curtos/longos com ações e limites, Fear de descansos.
+- Tag Team em duas etapas, Death Moves e cicatrizes de Hope.
+
+**Limitações de regras:** não inclui um catálogo licenciado completo de cartas/classes/adversários oficiais, nem automatiza todos os talentos de classe, efeitos de itens, alcance/posicionamento narrativo, consentimento do parceiro no Tag Team, cura de outros personagens, campanhas com versões distintas do sistema ou todas as exceções da SRD. O resultado narrativo continua sob controle da mestra.
+
+## Custos e segurança de IA
+
+A assinatura Gemini (consumidor) não é equivalente à cobrança da API. Modelos padrão configurados:
+- Narrativa: `gemini-flash-latest`.
+- Imagens: `gemini-2.5-flash-image`.
+
+Disponibilidade, tarifas e quotas variam conforme o projeto Google. As chaves nunca são expostas ao navegador; chamadas ao Gemini ocorrem no backend. **Revogue quaisquer chaves compartilhadas em conversas ou repositórios públicos**.
+
+## Referência e licença
+
+Esta plataforma é independente de Darrington Press e Critical Role. Daggerheart e suas marcas pertencem aos respectivos titulares. Não há distribuição de livro, ilustrações ou conteúdo textual protegido do jogo junto com este repositório. Consulte a licença da Darrington Press caso pretenda publicar conteúdo derivado do SRD.
+
+## Status de testes
+
+O workflow executa `php -l` nos PHP e `node --check` nos scripts JavaScript antes de publicar. Isso detecta **erros sintáticos**, mas não substitui testes com MySQL, Gemini e usuários conectados. Também é necessário validar permissões FTP, criação de tabelas, rolagens, imagens e compatibilidade do navegador na HostGator.
