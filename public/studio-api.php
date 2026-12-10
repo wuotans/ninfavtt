@@ -166,7 +166,7 @@ try{
   $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
   foreach(['hp'=>'hp_max','stress'=>'stress_max','hope'=>null] as $column=>$maxCol){
    if(!array_key_exists($column,$_POST))continue;
-   $limit=$maxCol?(int)$ch[$maxCol]:6;
+   $limit=$maxCol?(int)$ch[$maxCol]:max(0,6-(int)(one('SELECT hope_slots_lost FROM character_rules WHERE character_id=?',[$ch['id']])['hope_slots_lost']??0));
    q("UPDATE characters SET $column=? WHERE id=?",[field_int($column,0,$limit),$ch['id']]);
   }
   game_revision($cid);json_out(['ok'=>true]);
@@ -267,7 +267,7 @@ try{
   if($move==='wounds')q('UPDATE characters SET hp=GREATEST(0,hp-?) WHERE id=?',[$amount,$ch['id']]);
   elseif($move==='stress')q('UPDATE characters SET stress=GREATEST(0,stress-?) WHERE id=?',[$amount,$ch['id']]);
   elseif($move==='armor')q('UPDATE character_rules SET armor_marked=GREATEST(0,armor_marked-?) WHERE character_id=?',[$amount,$ch['id']]);
-  elseif($move==='prepare')q('UPDATE characters SET hope=LEAST(6,hope+1) WHERE id=?',[$ch['id']]);
+  elseif($move==='prepare')q('UPDATE characters SET hope=LEAST(6-COALESCE((SELECT hope_slots_lost FROM character_rules WHERE character_id=?),0),hope+1) WHERE id=?',[$ch['id'],$ch['id']]);
   if($kind==='long')q("UPDATE character_rules SET death_status='alive' WHERE character_id=? AND death_status='unconscious'",[$ch['id']]);
   game_event($cid,'downtime',$ch['name'].' realizou '.$move.' em descanso '.$kind.' ('.($amount===1000?'completo':$amount).').');
   game_revision($cid);json_out(['ok'=>true,'amount'=>$amount]);
@@ -306,7 +306,7 @@ try{
    $total=$h+$f+(int)$roll[$choice.'_modifier'];$crit=$h===$f;
    $fearGain=$f>$h?2:0;
    if($h>$f||$crit){
-    q('UPDATE characters SET hope=LEAST(6,hope+1)'.($crit?',stress=GREATEST(0,stress-1)':'').' WHERE id IN (?,?)',[$roll['initiator_id'],$roll['partner_id']]);
+    q('UPDATE characters SET hope=LEAST(6-COALESCE((SELECT hope_slots_lost FROM character_rules WHERE character_id=characters.id),0),hope+1)'.($crit?',stress=GREATEST(0,stress-1)':'').' WHERE id IN (?,?)',[$roll['initiator_id'],$roll['partner_id']]);
    }
    if($fearGain)q('UPDATE campaign_state SET fear=LEAST(99,fear+?) WHERE campaign_id=?',[$fearGain,$cid]);
    $outcome=$crit?'Sucesso crítico':($total>=(int)$roll['difficulty']?'Sucesso':'Falha').' com '.($h>$f?'Hope':'Fear');
