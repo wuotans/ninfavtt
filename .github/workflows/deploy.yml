@@ -1,0 +1,90 @@
+name: Deploy NinfaVTT (HostGator)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: ninfavtt-hostgator
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PHP
+        run: |
+          find app public -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Prepare release
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          APP_KEY: ${{ secrets.APP_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INSTALL_TOKEN: ${{ secrets.INSTALL_TOKEN }}
+        run: |
+          set -euo pipefail
+          for key in DB_HOST DB_NAME DB_USER DB_PASS APP_KEY GEMINI_API_KEY; do
+            [ -n "${!key:-}" ] || { echo "::error::Missing $key in GitHub Secrets"; exit 1; }
+          done
+          mkdir -p release/app release/database release/uploads release/assets
+          cp -R app/. release/app/
+          cp database/schema.sql release/database/
+          [ ! -f database/schema-v2.sql ] || cp database/schema-v2.sql release/database/
+          cp -R public/. release/
+          if [ -f public/uploads/.htaccess ]; then cp public/uploads/.htaccess release/uploads/.htaccess; fi
+          cat > /tmp/ninfa-config.php <<'PHP'
+          <?php
+          $v = static function(string $key, string $default = ''): string {
+             return (string)(getenv($key) === false ? $default : getenv($key));
+          };
+          $config = [
+             'DB_HOST' => $v('DB_HOST','localhost'),
+             'DB_NAME' => $v('DB_NAME'),
+             'DB_USER' => $v('DB_USER'),
+             'DB_PASS' => $v('DB_PASS'),
+             'APP_KEY' => $v('APP_KEY'),
+             'INSTALL_TOKEN' => $v('INSTALL_TOKEN'),
+             'BASE_URL' => 'https://pantanalweb.com.br/ninfavtt',
+             'GEMINI_API_KEY' => $v('GEMINI_API_KEY'),
+             'GEMINI_IMAGE_MODEL' => 'gemini-2.5-flash-image',
+             'GEMINI_TEXT_MODEL' => 'gemini-flash-latest',
+          ];
+          file_put_contents($argv[1], "<?php\nreturn " . var_export($config,true) . ";\n");
+          PHP
+          php /tmp/ninfa-config.php release/config.php
+          cat > release/.htaccess <<'HTACCESS'
+          Options -Indexes
+          DirectoryIndex index.php
+          <FilesMatch "^(config\.php|config\.example\.php|composer\.(json|lock)|\.env|\.ftp-deploy-sync-state\.json)$">
+            Require all denied
+          </FilesMatch>
+          RewriteEngine On
+          RewriteRule ^(app|database|tests|vendor|\.github)(/|$) - [F,L,NC]
+          RewriteRule ^uploads/.*\.(php|phtml|phar|cgi|pl|sh)$ - [F,L,NC]
+          HTACCESS
+          php -l release/config.php
+          rm -f release/.gitignore
+      - name: Publish over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          security: strict
+          local-dir: ./release/
+          server-dir: ${{ secrets.FTP_SERVER_DIR || '/public_html/ninfavtt/' }}
+          exclude: |
+            **/.git*
+            **/.github/**
+            **/uploads/*.png
+            **/uploads/*.jpg
+            **/uploads/*.jpeg
+            **/uploads/*.webp
+            **/uploads/*.gif
+            **/uploads/*.svg
+          dangerous-clean-slate: false
