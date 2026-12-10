@@ -113,6 +113,14 @@ try{
   [$x,$y]=validate_xy($_POST['x']??null,$_POST['y']??null);
   q('UPDATE characters SET x=?,y=? WHERE id=?',[$x,$y,$ch['id']]);game_revision($cid);json_out(['ok'=>true]);
  }
+ if($act==='darkness'){
+  only_gm($isGm);$s=belongs_scene((int)($_POST['scene_id']??0),$cid);
+  $on=field_int('enabled',0,1,0);
+  $existing=one("SELECT id FROM scene_objects WHERE scene_id=? AND kind='shape' AND label='scene-darkness' LIMIT 1",[$s['id']]);
+  if($existing)q('UPDATE scene_objects SET payload_json=?,visible_to_players=1 WHERE id=?',[json_encode(['on'=>$on]),$existing['id']]);
+  else q("INSERT INTO scene_objects(scene_id,kind,label,payload_json,visible_to_players) VALUES(?,'shape','scene-darkness',?,1)",[$s['id'],json_encode(['on'=>$on])]);
+  game_revision($cid);json_out(['ok'=>true]);
+ }
  if($act==='scene_delete'){
   only_gm($isGm);$s=belongs_scene((int)($_POST['scene_id']??0),$cid);
   q('UPDATE campaign_state SET active_scene_id=NULL WHERE campaign_id=? AND active_scene_id=?',[$cid,$s['id']]);
