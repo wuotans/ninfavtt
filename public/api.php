@@ -27,7 +27,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    $ch=one('SELECT id,hope FROM characters WHERE campaign_id=? AND user_id=?',[$cid,uid()]);
    q('INSERT INTO rolls(campaign_id,user_id,character_id,action_name,hope_die,fear_die,modifier,difficulty,total,outcome) VALUES(?,?,?,?,?,?,?,?,?,?)',[$cid,uid(),$ch['id']??null,$name,$h,$f,$modifier,$difficulty,$total,$outcome]);
    if(!$reaction){
-    if($ch&&($h>$f||$critical))q('UPDATE characters SET hope=LEAST(6,hope+1)'.($critical?',stress=GREATEST(0,stress-1)':'').' WHERE id=?',[$ch['id']]);
+    if($ch&&($h>$f||$critical))q('UPDATE characters SET hope=LEAST(6-COALESCE((SELECT hope_slots_lost FROM character_rules WHERE character_id=?),0),hope+1)'.($critical?',stress=GREATEST(0,stress-1)':'').' WHERE id=?',[$ch['id'],$ch['id']]);
     if($f>$h){q('INSERT IGNORE INTO campaign_state(campaign_id) VALUES(?)',[$cid]);q('UPDATE campaign_state SET fear=LEAST(99,fear+1) WHERE campaign_id=?',[$cid]);}
    }
    q('UPDATE campaigns SET revision=revision+1 WHERE id=?',[$cid]);
