@@ -1,6 +1,6 @@
 <?php
-require dirname(__DIR__).'/app/bootstrap.php';
-require dirname(__DIR__).'/app/actions.php';
+require (is_dir(__DIR__.'/app') ? __DIR__ : dirname(__DIR__)).'/app/bootstrap.php';
+require (is_dir(__DIR__.'/app') ? __DIR__ : dirname(__DIR__)).'/app/actions.php';
 apply_action();
 $page=(string)($_GET['page']??'home');$u=user();
 if(!$u&&!in_array($page,['login','register'],true))$page='login';
