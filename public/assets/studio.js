@@ -108,7 +108,8 @@ function renderCharacters(){
   act('resources',{character_id:char.id,[key]:Math.max(0,Math.min(lim,+char[key]+ +b.dataset.d))});
  });
  const foes=$('#studio-adversaries');
- foes.innerHTML=(state?.adversaries||[]).map(f=>'<div class="combat-unit"><b>☠ '+esc(f.name)+'</b><span>Tier '+f.tier+' · Dificuldade '+f.difficulty+' · HP '+f.hp+'/'+f.hp_max+'</span>'+(cfg.isGm?'<div class="adjust-controls"><button type="button" data-foe="'+f.id+'" data-hp="'+Math.max(0,f.hp-1)+'">− HP</button><button type="button" data-foe="'+f.id+'" data-hp="'+Math.min(f.hp_max,+f.hp+1)+'">+ HP</button><button type="button" data-foe="'+f.id+'" data-vis="'+(f.visible_to_players?0:1)+'">'+(f.visible_to_players?'Ocultar':'Revelar')+'</button></div>':'')+'</div>').join('');
+ foes.innerHTML=(state?.adversaries||[]).map(f=>'<div class="combat-unit"><b>☠ '+esc(f.name)+'</b><span>Tier '+f.tier+' · Dificuldade '+f.difficulty+' · HP '+f.hp+'/'+f.hp_max+'</span>'+(cfg.isGm?'<div class="adjust-controls"><button type="button" data-foe-damage="'+f.id+'">⚔ Aplicar dano</button><button type="button" data-foe="'+f.id+'" data-hp="'+Math.max(0,f.hp-1)+'">− HP</button><button type="button" data-foe="'+f.id+'" data-hp="'+Math.min(f.hp_max,+f.hp+1)+'">+ HP</button><button type="button" data-foe="'+f.id+'" data-vis="'+(f.visible_to_players?0:1)+'">'+(f.visible_to_players?'Ocultar':'Revelar')+'</button></div>':'')+'</div>').join('');
+ foes.querySelectorAll('[data-foe-damage]').forEach(b=>b.onclick=()=>{const damage=prompt('Dano sofrido pelo adversário:','5');if(damage!==null&&/^\\d+$/.test(damage))act('adversary_damage',{adversary_id:b.dataset.foeDamage,amount:damage});});
  foes.querySelectorAll('[data-foe]').forEach(b=>b.onclick=()=>{
   const f=state.adversaries.find(c=>+c.id===+b.dataset.foe);
   act('adversary_update',{adversary_id:f.id,hp:b.dataset.hp??f.hp,visible:b.dataset.vis??f.visible_to_players,x:f.x,y:f.y});
@@ -139,13 +140,14 @@ document.querySelectorAll('form[data-action]').forEach(form=>form.addEventListen
  if(action==='chat'){const r=await act('event',data,cfg.rollApi);if(r)form.reset();return;}
  if(action==='scene_create'||action==='adversary_create')data.set('scene_id',sceneId);
  const result=await act(action,data);
+ if(result&&action==='damage_roll'){$('#studio-damage-result').textContent='🎲 Dano: '+result.damage+' · dados ['+result.dice.join(', ')+']'+(result.critical_bonus?' + '+result.critical_bonus+' de crítico':'');}
  if(result&&['card_create','card_zone','card_use','inventory_add','inventory_update','character_rules','death_move'].includes(action))location.reload();
  else if(result&&['scene_create','adversary_create','clock_create'].includes(action))form.reset();
 }));
 $('#studio-roll').addEventListener('submit',async ev=>{
  ev.preventDefault();const data=new FormData(ev.currentTarget);
  const result=await act('roll',data,cfg.rollApi);
- if(result){const r=result.roll;$('#studio-roll-result').textContent='🎲 '+r.hope+' Hope + '+r.fear+' Fear = '+r.total+' — '+r.outcome;}
+ if(result){const r=result.roll;$('#studio-roll-result').textContent='🎲 '+r.hope+' Hope + '+r.fear+' Fear '+(r.bonus_die?'+ bônus '+r.bonus_die+' ':'')+'= '+r.total+' — '+r.outcome;}
 });
 $('#scene-select').onchange=ev=>{if(cfg.isGm&&ev.target.value)act('scene_switch',{scene_id:ev.target.value});};
 $('#scene-zoom-in').onclick=()=>zoom(1.25);$('#scene-zoom-out').onclick=()=>zoom(.8);
