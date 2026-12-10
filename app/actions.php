@@ -36,6 +36,36 @@ function apply_action(): void {
     $wid,uid(),$type,$title,trim((string)($_POST['body']??'')),$img,($_POST['visibility']??'gm')==='public'?'public':'gm',$parent?:null]);
    redirect('index.php?page=world&id='.$wid);
   }
+  if($act==='world_update'){
+   $wid=(int)($_POST['world_id']??0);if(!mine_world($wid))throw new RuntimeException('Mundo não autorizado.');
+   $name=trim((string)($_POST['name']??''));if($name===''||mb_strlen($name)>150)throw new RuntimeException('Nome inválido.');
+   $cover=upload_image('image');
+   if($cover)q('UPDATE worlds SET name=?,description=?,image_path=? WHERE id=?',[$name,mb_substr((string)($_POST['description']??''),0,30000),$cover,$wid]);
+   else q('UPDATE worlds SET name=?,description=? WHERE id=?',[$name,mb_substr((string)($_POST['description']??''),0,30000),$wid]);
+   redirect('index.php?page=world&id='.$wid);
+  }
+  if($act==='entry_update'){
+   $wid=(int)($_POST['world_id']??0);if(!mine_world($wid))throw new RuntimeException('Mundo não autorizado.');
+   $id=(int)($_POST['entry_id']??0);$entry=one('SELECT id FROM entries WHERE id=? AND world_id=?',[$id,$wid]);
+   if(!$entry)throw new RuntimeException('Registro não encontrado.');
+   $types=['region','location','lore','npc','item','creature','chapter','quest','faction','scene','note'];
+   $type=(string)($_POST['type']??'note');$title=trim((string)($_POST['title']??''));
+   if(!in_array($type,$types,true)||!$title||mb_strlen($title)>180)throw new RuntimeException('Título ou tipo inválido.');
+   $parent=(int)($_POST['parent_id']??0);
+   if($parent===$id)throw new RuntimeException('Um registro não pode ser pai de si mesmo.');
+   if($parent&&!one('SELECT id FROM entries WHERE id=? AND world_id=?',[$parent,$wid]))throw new RuntimeException('Registro pai inválido.');
+   $body=mb_substr((string)($_POST['body']??''),0,60000);
+   $vis=($_POST['visibility']??'gm')==='public'?'public':'gm';
+   $image=upload_image('image');
+   if($image)q('UPDATE entries SET type=?,title=?,body=?,visibility=?,parent_id=?,image_path=? WHERE id=? AND world_id=?',[$type,$title,$body,$vis,$parent?:null,$image,$id,$wid]);
+   else q('UPDATE entries SET type=?,title=?,body=?,visibility=?,parent_id=? WHERE id=? AND world_id=?',[$type,$title,$body,$vis,$parent?:null,$id,$wid]);
+   redirect('index.php?page=world&id='.$wid);
+  }
+  if($act==='entry_delete'){
+   $wid=(int)($_POST['world_id']??0);if(!mine_world($wid))throw new RuntimeException('Mundo não autorizado.');
+   q('DELETE FROM entries WHERE id=? AND world_id=?',[(int)($_POST['entry_id']??0),$wid]);
+   redirect('index.php?page=world&id='.$wid);
+  }
   if($act==='campaign'){
    $wid=(int)($_POST['world_id']??0);if(!mine_world($wid))throw new RuntimeException('Mundo indisponível.');
    $title=trim((string)($_POST['title']??''));if($title===''||mb_strlen($title)>180)throw new RuntimeException('Título inválido.');
