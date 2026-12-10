@@ -62,6 +62,17 @@ try{
   $id=(int)db()->lastInsertId();q('UPDATE campaign_state SET active_scene_id=? WHERE campaign_id=?',[$id,$cid]);
   game_event($cid,'scene','Cena aberta: '.$name);game_revision($cid);json_out(['ok'=>true,'scene_id'=>$id]);
  }
+ if($act==='scene_from_asset'){
+  only_gm($isGm);
+  $entry=one('SELECT id,title,image_path FROM entries WHERE id=? AND world_id=? AND image_path IS NOT NULL',[(int)($_POST['entry_id']??0),$c['world_id']]);
+  if(!$entry)throw new RuntimeException('Imagem não encontrada na biblioteca do mundo.');
+  $name=field_text('name',180);if(!$name)$name=$entry['title'];
+  q('INSERT INTO campaign_scenes(campaign_id,name,image_path) VALUES(?,?,?)',[$cid,$name,$entry['image_path']]);
+  $id=(int)db()->lastInsertId();
+  q('UPDATE campaign_state SET active_scene_id=? WHERE campaign_id=?',[$id,$cid]);
+  game_event($cid,'scene','Cena preparada com arte da biblioteca: '.$name);
+  game_revision($cid);json_out(['ok'=>true,'scene_id'=>$id]);
+ }
  if($act==='scene_switch'){
   only_gm($isGm);$s=belongs_scene((int)($_POST['scene_id']??0),$cid);
   q('UPDATE campaign_state SET active_scene_id=? WHERE campaign_id=?',[$s['id'],$cid]);
