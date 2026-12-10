@@ -70,15 +70,18 @@ jobs:
           HTACCESS
           php -l release/config.php
           rm -f release/.gitignore
-      - name: Publish over FTPS
+      # Mesma configuração de conexão FTP do projeto abutrescuiaba.
+      # Não força TLS strict, pois o certificado apresentado pela HostGator
+      # pode não coincidir com o host configurado no FTP_SERVER.
+      - name: Sync HostGator
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          security: strict
           local-dir: ./release/
+          # Use FTP_SERVER_DIR se a raiz da conta FTP for public_html ou uma subpasta.
+          # O destino padrão pressupõe FTP com raiz na home do cPanel.
           server-dir: ${{ secrets.FTP_SERVER_DIR || '/public_html/ninfavtt/' }}
           exclude: |
             **/.git*
