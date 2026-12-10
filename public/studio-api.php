@@ -311,12 +311,47 @@ try{
  }
  if($act==='death_move'){
   $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
+  if((int)$ch['hp']<(int)$ch['hp_max'])throw new RuntimeException('Death Move disponível apenas com o último HP marcado.');
   $choice=field_text('choice',30);if(!in_array($choice,['blaze','avoid','risk'],true))throw new RuntimeException('Escolha inválida.');
   rule_init((int)$ch['id']);
-  $note=['blaze'=>'Blaze of Glory','avoid'=>'Avoid Death','risk'=>'Risk It All'][$choice];
-  q('UPDATE character_rules SET death_status=? WHERE character_id=?',[$choice,$ch['id']]);
-  game_event($cid,'death',$ch['name'].' escolheu Death Move: '.$note.'. A mestra conduz a resolução narrativa.');
-  game_revision($cid);json_out(['ok'=>true]);
+  $rule=one('SELECT * FROM character_rules WHERE character_id=?',[$ch['id']]);
+  if(in_array($rule['death_status'],['dead','blaze'],true))throw new RuntimeException('A mestra precisa resolver o estado de morte atual.');
+  $message='';
+  if($choice==='blaze'){
+   q("UPDATE character_rules SET death_status='blaze' WHERE character_id=?",[$ch['id']]);
+   $message='Blaze of Glory: pode fazer uma ação final com sucesso crítico aprovado pela mestra; depois morre.';
+  }elseif($choice==='avoid'){
+   $die=random_int(1,12);$scar=$die<=(int)$ch['level_no'];
+   q("UPDATE character_rules SET death_status='unconscious',hope_slots_lost=LEAST(6,hope_slots_lost+?) WHERE character_id=?",[$scar?1:0,$ch['id']]);
+   $newLost=(int)$rule['hope_slots_lost']+($scar?1:0);
+   q('UPDATE characters SET hope=LEAST(hope,?) WHERE id=?',[max(0,6-$newLost),$ch['id']]);
+   if($newLost>=6)q("UPDATE character_rules SET death_status='dead' WHERE character_id=?",[$ch['id']]);
+   $message='Avoid Death: d12 Hope '.$die.'. '.($scar?'Cicatriz permanente: -1 espaço de Hope.':'Sem cicatriz.').' Estado: '.($newLost>=6?'morte':'inconsciente').'.';
+  }else{
+   $h=random_int(1,12);$f=random_int(1,12);
+   if($f>$h){
+    q("UPDATE character_rules SET death_status='dead' WHERE character_id=?",[$ch['id']]);
+    $message='Risk It All: Hope '.$h.' / Fear '.$f.' — personagem morreu.';
+   }elseif($f===$h){
+    q("UPDATE character_rules SET death_status='alive' WHERE character_id=?",[$ch['id']]);
+    q('UPDATE characters SET hp=0,stress=0 WHERE id=?',[$ch['id']]);
+    $message='Risk It All: duplo '.$h.'! Sucesso crítico; recupera todos os HP e Stress.';
+   }else{
+    $hpHeal=field_int('heal_hp',0,$h,min((int)$ch['hp'],$h));
+    $stressHeal=$h-$hpHeal;
+    q("UPDATE character_rules SET death_status='alive' WHERE character_id=?",[$ch['id']]);
+    q('UPDATE characters SET hp=GREATEST(0,hp-?),stress=GREATEST(0,stress-?) WHERE id=?',[$hpHeal,$stressHeal,$ch['id']]);
+    $message='Risk It All: Hope '.$h.' / Fear '.$f.' — sobreviveu, recuperou '.$hpHeal.' HP e '.$stressHeal.' Stress.';
+   }
+  }
+  game_event($cid,'death',$ch['name'].': '.$message);game_revision($cid);json_out(['ok'=>true,'outcome'=>$message]);
+ }
+ if($act==='death_finalize'){
+  only_gm($isGm);$ch=belongs_char((int)($_POST['character_id']??0),$cid,true);
+  rule_init((int)$ch['id']);$status=field_text('status',20);
+  if(!in_array($status,['alive','dead','unconscious'],true))throw new RuntimeException('Estado inválido.');
+  q('UPDATE character_rules SET death_status=? WHERE character_id=?',[$status,$ch['id']]);
+  game_event($cid,'death','A mestra atualizou o estado de '.$ch['name'].' para '.$status.'.');game_revision($cid);json_out(['ok'=>true]);
  }
  throw new RuntimeException('Ação desconhecida.');
 }catch(Throwable $ex){json_out(['error'=>$ex instanceof RuntimeException?$ex->getMessage():'Erro ao processar ação.'],400);}
