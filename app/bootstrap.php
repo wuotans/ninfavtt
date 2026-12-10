@@ -42,7 +42,7 @@ function upload_image(string $field): ?string {
  $ext=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif'][$mime]??null;
  if(!$ext||!getimagesize($f['tmp_name']))throw new RuntimeException('Formato de imagem não permitido.');
  $name=bin2hex(random_bytes(18)).'.'.$ext;
- $dir=dirname(__DIR__).'/public/uploads';
+ $dir=(is_dir(dirname(__DIR__).'/public') ? dirname(__DIR__).'/public/uploads' : dirname(__DIR__).'/uploads');
  if(!is_dir($dir)&&!mkdir($dir,0755,true))throw new RuntimeException('Não foi possível criar o diretório de uploads.');
  if(!move_uploaded_file($f['tmp_name'],$dir.'/'.$name))throw new RuntimeException('Falha no envio.');
  return 'uploads/'.$name;
