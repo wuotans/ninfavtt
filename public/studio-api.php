@@ -152,7 +152,8 @@ try{
   $r=one('SELECT * FROM character_rules WHERE character_id=?',[$ch['id']]);
   $amount=field_int('amount',0,10000);
   $armor=field_int('use_armor',0,1);
-  $severity=$amount>=2*(int)$r['severe_threshold']?4:($amount>=(int)$r['severe_threshold']?3:($amount>=(int)$r['major_threshold']?2:1));
+  $massive=field_int('massive',0,1,0)===1;
+  $severity=$massive&&$amount>=2*(int)$r['severe_threshold']?4:($amount>=(int)$r['severe_threshold']?3:($amount>=(int)$r['major_threshold']?2:1));
   $reduced=false;
   if($armor&&(int)$r['armor_marked']<(int)$r['armor_max']){
    $severity=max(0,$severity-1);$reduced=true;
@@ -161,6 +162,28 @@ try{
   q('UPDATE characters SET hp=LEAST(hp_max,hp+?) WHERE id=?',[$severity,$ch['id']]);
   game_event($cid,'damage',$ch['name'].' recebeu '.$amount.' de dano: '.$severity.' HP marcado'.($reduced?' (armadura utilizada)':'').'.');
   game_revision($cid);json_out(['ok'=>true,'marked'=>$severity,'armor_used'=>$reduced]);
+ }
+ if($act==='adversary_damage'){
+  only_gm($isGm);$id=(int)($_POST['adversary_id']??0);
+  $foe=one('SELECT * FROM adversaries WHERE id=? AND campaign_id=?',[$id,$cid]);if(!$foe)throw new RuntimeException('Inimigo inválido.');
+  $amount=field_int('amount',0,10000);
+  $severity=$amount>=(int)$foe['severe_threshold']?3:($amount>=(int)$foe['major_threshold']?2:1);
+  q('UPDATE adversaries SET hp=LEAST(hp_max,hp+?) WHERE id=?',[$severity,$id]);
+  game_event($cid,'damage',$foe['name'].' recebeu '.$amount.' de dano e marcou '.$severity.' HP.');
+  game_revision($cid);json_out(['ok'=>true,'marked'=>$severity]);
+ }
+ if($act==='damage_roll'){
+  $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
+  $notation=strtolower(preg_replace('/\\s+/','',field_text('notation',32)));
+  if(!preg_match('/^(\\d{1,2})d(4|6|8|10|12|20)([+-]\\d{1,3})?$/',$notation,$matches))throw new RuntimeException('Use um formato como 2d8+3, com até 20 dados.');
+  $number=(int)$matches[1];$sides=(int)$matches[2];
+  if($number<1||$number>20)throw new RuntimeException('Limite de 1 a 20 dados.');
+  $modifier=max(-100,min(100,(int)($matches[3]??0)));$critical=field_int('critical',0,1,0)===1;
+  $results=[];for($i=0;$i<$number;$i++)$results[]=random_int(1,$sides);
+  $bonus=$critical?$number*$sides:0;
+  $damage=max(0,array_sum($results)+$modifier+$bonus);
+  game_event($cid,'damage_roll',$ch['name'].' rolou '.$notation.($critical?' crítico':'').': ['.implode(', ',$results).']'.($bonus?' + crítico '.$bonus:'').' = '.$damage.' de dano.');
+  game_revision($cid);json_out(['ok'=>true,'damage'=>$damage,'dice'=>$results,'critical_bonus'=>$bonus]);
  }
  if($act==='resources'){
   $ch=belongs_char((int)($_POST['character_id']??0),$cid,$isGm);
