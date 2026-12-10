@@ -1,0 +1,6 @@
+/config.php
+/.env
+/public/uploads/*
+!/public/uploads/.htaccess
+!/public/uploads/.gitkeep
+/vendor/
