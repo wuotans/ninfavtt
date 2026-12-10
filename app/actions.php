@@ -5,6 +5,7 @@ function apply_action(): void {
  try {
   check_csrf();$act=(string)$_POST['action'];
   if($act==='register'){
+   // Cadastro liberado apenas para jogadores; privilégios de mestra são atribuídos pela administração.
    $name=trim((string)($_POST['name']??''));$email=strtolower(trim((string)($_POST['email']??'')));$password=(string)($_POST['password']??'');
    if(strlen($name)<2||strlen($name)>100||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($password)<12)throw new RuntimeException('Informe nome, e-mail e uma senha de pelo menos 12 caracteres.');
    q('INSERT INTO users(name,email,password_hash) VALUES(?,?,?)',[$name,$email,password_hash($password,PASSWORD_DEFAULT)]);
