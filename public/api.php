@@ -39,4 +39,4 @@ if($act!=='state')json_out(['error'=>'Ação inválida'],400);
 $tokens=all('SELECT c.id,c.user_id,c.name,c.class_name,c.hp,c.hp_max,c.stress,c.hope,c.x,c.y,u.name player_name FROM characters c JOIN users u ON u.id=c.user_id WHERE c.campaign_id=?',[$cid]);
 $rolls=all('SELECT r.id,r.action_name,r.hope_die,r.fear_die,r.modifier,r.total,r.outcome,r.created_at,u.name player_name FROM rolls r JOIN users u ON u.id=r.user_id WHERE r.campaign_id=? ORDER BY r.id DESC LIMIT 25',[$cid]);
 $events=all('SELECT e.id,e.message,e.created_at,u.name player_name FROM campaign_events e JOIN users u ON u.id=e.actor_id WHERE e.campaign_id=? ORDER BY e.id DESC LIMIT 25',[$cid]);
-json_out(['revision'=>(int)$c['revision'],'map'=>url((string)$c['current_map']),'tokens'=>$tokens,'rolls'=>array_reverse($rolls),'events'=>array_reverse($events)]);
+json_out(['revision'=>(int)$c['revision'],'map'=>$c['current_map']?url($c['current_map']):null,'tokens'=>$tokens,'rolls'=>array_reverse($rolls),'events'=>array_reverse($events)]);
