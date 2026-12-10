@@ -17,5 +17,25 @@ function ninfa_migrate(): array {
   }
   $counts[basename($path)]=$count;
  }
+ // Upgrade existing v2 installations without recreating their tables.
+ $missing=[
+  'campaign_state'=>[
+   'rest_index'=>'INT NOT NULL DEFAULT 0',
+   'rest_kind'=>"VARCHAR(12) NOT NULL DEFAULT ''",
+   'short_rest_streak'=>'INT NOT NULL DEFAULT 0',
+  ],
+  'character_rules'=>[
+   'hope_slots_lost'=>'INT NOT NULL DEFAULT 0',
+   'rest_index'=>'INT NOT NULL DEFAULT 0',
+   'rest_moves'=>'INT NOT NULL DEFAULT 0',
+  ],
+ ];
+ foreach($missing as $table=>$columns){
+  foreach($columns as $column=>$definition){
+   $stmt=db()->prepare("SHOW COLUMNS FROM `$table` LIKE ?");
+   $stmt->execute([$column]);
+   if(!$stmt->fetch())db()->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+  }
+ }
  return $counts;
 }
