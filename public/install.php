@@ -1,5 +1,5 @@
 <?php
-require dirname(__DIR__).'/app/bootstrap.php';
+require (is_dir(__DIR__.'/app') ? __DIR__ : dirname(__DIR__)).'/app/bootstrap.php';
 try {
  $exists=(int)one('SELECT COUNT(*) total FROM users')['total'];
  if($exists>0){http_response_code(403);exit('A instalação já foi concluída. Remova install.php do servidor.');}
