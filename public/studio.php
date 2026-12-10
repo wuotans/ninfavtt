@@ -19,12 +19,12 @@ function f_token(string $action,int $cid): void {
 ?><!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Estúdio · <?=e($c['title'])?> · NinfaVTT</title>
-<link rel="stylesheet" href="<?=e(url('assets/style.css'))?>">
-<link rel="stylesheet" href="<?=e(url('assets/studio.css'))?>">
+<link rel="stylesheet" href="<?=e(url('assets/style.css?v=3'))?>">
+<link rel="stylesheet" href="<?=e(url('assets/studio.css?v=3'))?>">
 </head><body>
 <header><a href="<?=e(url('index.php'))?>"><b>✦ NINFA VTT</b></a><nav><a href="<?=e(url('index.php?page=table&id='.$cid))?>">Mesa clássica</a><a href="<?=e(url('index.php'))?>">Mundos</a><span class="muted"><?=e(user()['name']??'')?></span></nav></header>
 <main class="studio-page" id="ninfa-studio" data-campaign="<?=e((string)$cid)?>" data-gm="<?=$isGm?'1':'0'?>">
-<div class="studio-heading"><div><p class="type">NINFA • ESTÚDIO DE CAMPANHA</p><h1><?=e($c['title'])?></h1><p class="muted">Daggerheart · Mapas, personagens, recursos e narrativa em tempo compartilhado</p></div><span id="studio-network" class="tag">Carregando…</span></div>
+<div class="studio-heading"><div><p class="type">✦ NINFA • CRÔNICAS DE HOPE &amp; FEAR</p><h1><?=e($c['title'])?></h1><p class="muted">Daggerheart · Mapas, personagens, recursos e narrativa em tempo compartilhado</p></div><span id="studio-network" class="tag">Carregando…</span></div>
 <div class="studio-layout">
 <section class="studio-main">
  <div class="studio-toolbar">
