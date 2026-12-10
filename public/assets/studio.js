@@ -67,7 +67,7 @@ function renderFog(){
  if(!state?.scene){fogSvg.innerHTML='';return;}
  let html='';
  for(let n=0;n<384;n++)if(fog[n]){const x=n%24,y=Math.floor(n/24);
- html+='<rect x="'+(x*1000/24)+'" y="'+(y*1000/16)+'" width="'+(1000/24+.2)+'" height="'+(1000/16+.2)+'" fill="#070e19" fill-opacity="'+(cfg.isGm?.44:.97)+'"/>';
+ html+='<rect x="'+(x*1000/24)+'" y="'+(y*1000/16)+'" width="'+(1000/24+.2)+'" height="'+(1000/16+.2)+'" fill="#070e19" fill-opacity="'+(cfg.isGm ? 0.44 : 0.97)+'"/>';
  }
  fogSvg.innerHTML=html;
 }
@@ -168,5 +168,22 @@ viewport.addEventListener('click',async ev=>{
  if(tool==='wall'){if(!first){first=p;hint('Clique no fim da parede.');renderVectors();}
   else{const points=[[first.x,first.y],[p.x,p.y]];first=null;await act('object_create',{scene_id:sceneId,kind:'wall',payload:JSON.stringify({points}),visible:1});}}
 });
+if(cfg.isGm){
+ let lastAsset=null;
+ const prefix={region:'Mapa de fantasia, vista cartográfica clara de continentes e territórios.',scene:'Battlemap top-down ortográfico 2D visto estritamente de cima, sem perspectiva isométrica, sem letras, fácil de usar com grade de combate 16:9.',location:'Ilustração original de cenário e arquitetura fantástica.',npc:'Retrato individual de personagem fantástico, arte de RPG.',creature:'Bestiário de fantasia, monstro original, arte dramática.',item:'Objeto isolado em estilo item de inventário de RPG.',lore:'Ilustração narrativa de um acontecimento fantástico.'};
+ async function generateStudioAI(mode){
+  const status=$('#ai-studio-status'),btns=[$('#ai-studio-generate'),$('#ai-studio-text')],kind=$('#ai-asset-type').value,title=$('#ai-asset-title').value,prompt=$('#ai-studio-prompt').value.trim();
+  if(!prompt){status.textContent='Descreva a ilustração ou o trecho da história.';return;}
+  btns.forEach(b=>b.disabled=true);status.textContent='Consultando o Gemini…';
+  try{
+   const result=await request('generate',{world_id:cfg.worldId,mode,title,asset_type:kind,prompt:mode==='image'?prefix[kind]+' '+prompt:prompt},cfg.aiApi);
+   if(result.image){lastAsset=result.entry_id;const img=$('#ai-studio-preview');img.src=result.image;img.hidden=false;$('#ai-studio-use-scene').hidden=false;status.textContent='Arte salva na biblioteca do mundo.';}
+   else{$('#ai-studio-output').value=result.text;$('#ai-studio-output').hidden=false;status.textContent='Texto gerado para revisão pela mestra.';}
+  }catch(err){status.textContent=err.message;}finally{btns.forEach(b=>b.disabled=false);}
+ }
+ $('#ai-studio-generate').onclick=()=>generateStudioAI('image');
+ $('#ai-studio-text').onclick=()=>generateStudioAI('text');
+ $('#ai-studio-use-scene').onclick=async()=>{if(!lastAsset)return;const r=await act('scene_from_asset',{entry_id:lastAsset,name:$('#ai-asset-title').value});if(r)message('Cena criada a partir da arte gerada.');};
+}
 setTool('pan');refresh();setInterval(()=>{if(!document.hidden)refresh()},3000);
 })();
