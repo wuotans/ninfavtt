@@ -16,16 +16,22 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }
   if($act==='roll'){
    $name=mb_substr(trim((string)($_POST['name']??'Ação')),0,140);
+   if($name==='')throw new RuntimeException('Informe sua ação.');
    $modifier=max(-20,min(20,(int)($_POST['modifier']??0)));
    $difficulty=max(1,min(40,(int)($_POST['difficulty']??12)));
+   $reaction=($_POST['reaction']??'0')==='1';
    $h=random_int(1,12);$f=random_int(1,12);$total=$h+$f+$modifier;
    $critical=$h===$f;$success=$critical||$total>=$difficulty;
-   $outcome=$critical?'Crítico':($success?'Sucesso':'Falha').' com '.($h>$f?'Esperança':'Medo');
+   $outcome=$critical?'Sucesso crítico':($success?'Sucesso':'Falha').' com '.($h>$f?'Hope':'Fear');
+   if($reaction)$outcome='Reação: '.$outcome;
    $ch=one('SELECT id,hope FROM characters WHERE campaign_id=? AND user_id=?',[$cid,uid()]);
    q('INSERT INTO rolls(campaign_id,user_id,character_id,action_name,hope_die,fear_die,modifier,difficulty,total,outcome) VALUES(?,?,?,?,?,?,?,?,?,?)',[$cid,uid(),$ch['id']??null,$name,$h,$f,$modifier,$difficulty,$total,$outcome]);
-   if($ch&&($h>$f||$critical))q('UPDATE characters SET hope=LEAST(6,hope+1) WHERE id=?',[$ch['id']]);
+   if(!$reaction){
+    if($ch&&($h>$f||$critical))q('UPDATE characters SET hope=LEAST(6,hope+1)'.($critical?',stress=GREATEST(0,stress-1)':'').' WHERE id=?',[$ch['id']]);
+    if($f>$h){q('INSERT IGNORE INTO campaign_state(campaign_id) VALUES(?)',[$cid]);q('UPDATE campaign_state SET fear=LEAST(99,fear+1) WHERE campaign_id=?',[$cid]);}
+   }
    q('UPDATE campaigns SET revision=revision+1 WHERE id=?',[$cid]);
-   json_out(['ok'=>true,'roll'=>['hope'=>$h,'fear'=>$f,'total'=>$total,'outcome'=>$outcome]]);
+   json_out(['ok'=>true,'roll'=>['hope'=>$h,'fear'=>$f,'total'=>$total,'outcome'=>$outcome,'reaction'=>$reaction]]);
   }
   if($act==='event'){
    $message=trim((string)($_POST['message']??''));if(!$message||mb_strlen($message)>1000)throw new RuntimeException('Mensagem inválida.');
